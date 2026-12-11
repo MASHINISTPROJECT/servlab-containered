@@ -1,0 +1,58 @@
+/* Keep surfaces quiet: only primary actions and the supplied mark use the accent. */
+:root{--bg:#0a0a0a;--panel:#0d0d0d;--panel-2:#111;--border:#1b1b1b;--green:#8a8a8a}
+html,body,#__nuxt,.app-shell,.main-content{background:#0a0a0a}
+.sidebar,.topbar{border-color:transparent;background:#0a0a0a}
+.profile-button{border-top:0}
+.nav-link.active{background:#141414;color:#ededed;box-shadow:none}
+.nav-link.active svg,.nav-link.active .nav-count{color:#c8c8c8}
+.nav-link:hover{background:#141414}
+.eyebrow-line{background:#3b3b3b}
+.title-period{color:#7c7c7c}
+.blue-icon,.green-icon,.gray-icon{color:#aaa;background:#141414;border-color:#242424}
+.blue-dot,.green-dot,.connection-online .status-dot,.live-dot,.orb-online,.log-connected{background:#aaa;box-shadow:none}
+.connection-offline .status-dot,.orb-offline{background:#737373;box-shadow:none}
+.connection-loading .status-dot,.orb-loading,.log-connecting{background:#777}
+.health-value{color:#ddd}
+.state-badge,.state-exited,.state-stopped,.state-created,.state-configured,.state-unknown,.state-paused{border-color:#292929;background:#151515;color:#b5b5b5}
+.state-badge>span,.state-exited>span,.state-stopped>span,.state-created>span,.state-configured>span,.state-unknown>span,.state-paused>span{background:#888}
+.connection-banner,.inline-notice,.managed-note,.blue-note,.settings-note{border-color:#222;background:#101010;color:#aaa}
+.connection-banner strong,.inline-notice strong,.managed-note strong{color:#ddd}
+.connection-banner p,.inline-notice p,.managed-note p,.blue-note p,.settings-note p{color:#888}
+.managed-note>span,.blue-note>span,.settings-note>span{background:#1a1a1a;color:#aaa}
+.settings-note code{color:#ccc}
+.sidebar-help,.overview-card,.overview-quick-card,.settings-card,.container-panel,.stat-card{border-color:#1b1b1b;background:#0d0d0d}
+.topbar,.panel-heading,.table-toolbar,.container-table thead{background:#0a0a0a}
+.engine-divider{display:none}
+.engine-detail-icon,.resource-symbol,.empty-resource-icon,.container-glyph,.recent-cube{border-color:#222;background:#121212;color:#999}
+.engine-state,.table-count,.setting-tag,.endpoint-list>div,.theme-preview{border-color:#222;background:#111}
+.overview-link,.recent-empty button,.endpoint-list b{color:#aaa}
+.subtle-link,.overview-link:hover,.subtle-link:hover{color:#ddd}
+.overview-quick-card{background:#0d0d0d}
+.endpoint-list code,.theme-preview small{color:#999}
+.selected-check{background:#1a1a1a;color:#ccc}
+.stat-card,.settings-card,.overview-card,.overview-quick-card{box-shadow:none}
+.container-table td,.recent-row,.setting-row,.table-footer{border-color:#191919}
+.resource-panel .table-footer{border-color:#191919}
+.row-action,.danger-action{color:#858585}
+.row-action:hover,.danger-action:hover{color:#ddd;border-color:#292929;background:#151515}
+.primary-button{background:#1e8aff;border-color:#1e8aff}
+.primary-button:hover{background:#3999ff}
+.form-field input:focus{border-color:#1e8aff;box-shadow:0 0 0 2px #1e8aff20}
+.toast-check{background:#171717;color:#bbb}
+.footer-heart{color:#777}
+.log-connected{box-shadow:none}
+.modal-card{border-color:#202020;background:#0e0e0e;box-shadow:0 25px 100px #0009}
+.modal-header{border-color:#1e1e1e}
+.modal-kicker{color:#aaa}
+.modal-close,.secondary-button,.small-outline-button{border-color:#292929;background:#151515}
+.modal-close:hover,.secondary-button:hover,.small-outline-button:hover{background:#1c1c1c}
+.modal-backdrop{background:#000b}
+.icon-button:hover,.filter-button:hover{background:#151515;border-color:#222}
+.table-count{color:#aaa}
+.settings-note>span,.notice-symbol{color:#aaa}
+.banner-icon{color:#aaa}
+
+/* Tabler Icons inherit their tone from the surrounding control. */
+.tabler-icon{flex:none;vertical-align:middle}
+.help-icon .tabler-icon{width:13px;height:13px}.managed-note>span .tabler-icon,.settings-note>span .tabler-icon{width:13px;height:13px}.toast-check .tabler-icon,.selected-check .tabler-icon{width:12px;height:12px}.image-cube .tabler-icon{width:14px;height:14px}
+@media(max-width:760px){.sidebar{border-right:0}.connection-banner{gap:8px}}
