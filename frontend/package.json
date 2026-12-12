@@ -1,0 +1,20 @@
+{
+  "name": "servlab-containered-ui",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev --host 0.0.0.0",
+    "build": "nuxt build",
+    "generate": "nuxt generate"
+  },
+  "engines": {
+    "node": ">=22.22.3"
+  },
+  "devDependencies": {
+    "nuxt": "4.7.1"
+  },
+  "dependencies": {
+    "@tabler/icons-vue": "3.56.0"
+  }
+}
