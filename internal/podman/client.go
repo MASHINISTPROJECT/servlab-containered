@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"strconv"
 	"strings"
 
@@ -25,6 +26,7 @@ const managedLabelKey = "io.servlab.managed"
 // *bindings.Connection type.
 type Client struct {
 	connection context.Context
+	execSlots  chan struct{}
 }
 
 type CreateOptions struct {
@@ -53,7 +55,7 @@ func NewClient(socketPath string) (*Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("connect to Podman at %q: %w", uri, err)
 	}
-	return &Client{connection: ctx}, nil
+	return &Client{connection: ctx, execSlots: make(chan struct{}, 1)}, nil
 }
 
 func (c *Client) Ping(ctx context.Context) error {
@@ -66,19 +68,17 @@ func (c *Client) Ping(ctx context.Context) error {
 	return nil
 }
 
-// ListContainers returns only containers carrying io.servlab.managed=true.
+// ListContainers lists all containers when label is empty, or filters by the supplied label.
 func (c *Client) ListContainers(ctx context.Context, label string) ([]entitytypes.ListContainer, error) {
-	if label == "" {
-		label = managedLabelKey + "=true"
-	}
 	connectionCtx, finish := c.requestContext(ctx)
 	defer finish()
-	options := new(containers.ListOptions).
-		WithAll(true).
-		WithFilters(map[string][]string{"label": {label}})
+	options := new(containers.ListOptions).WithAll(true)
+	if strings.TrimSpace(label) != "" {
+		options.WithFilters(map[string][]string{"label": {label}})
+	}
 	listed, err := containers.List(connectionCtx, options)
 	if err != nil {
-		return nil, fmt.Errorf("list managed containers: %w", err)
+		return nil, fmt.Errorf("list containers: %w", err)
 	}
 	return listed, nil
 }
@@ -250,13 +250,56 @@ func (c *Client) ListNetworks(ctx context.Context) ([]nettypes.Network, error) {
 	return listed, nil
 }
 
-func (c *Client) CreateNetwork(ctx context.Context, name, driver string) (nettypes.Network, error) {
-	connectionCtx, finish := c.requestContext(ctx)
-	defer finish()
-	if strings.TrimSpace(driver) == "" {
+type CreateNetworkOptions struct {
+	Name        string
+	Driver      string
+	Subnet      string
+	Gateway     string
+	Internal    bool
+	IPv6Enabled bool
+	DNSEnabled  bool
+}
+
+func (c *Client) CreateNetwork(ctx context.Context, options CreateNetworkOptions) (nettypes.Network, error) {
+	name := strings.TrimSpace(options.Name)
+	if name == "" || strings.ContainsAny(name, " /\\\x00") {
+		return nettypes.Network{}, errors.New("network name is invalid")
+	}
+	driver := strings.TrimSpace(options.Driver)
+	if driver == "" {
 		driver = "bridge"
 	}
-	network, err := bindingNetworks.Create(connectionCtx, &nettypes.Network{Name: strings.TrimSpace(name), Driver: driver})
+	if len(driver) > 64 || strings.ContainsRune(driver, '\x00') {
+		return nettypes.Network{}, errors.New("network driver is invalid")
+	}
+	networkConfig := &nettypes.Network{
+		Name: name, Driver: driver, Internal: options.Internal,
+		IPv6Enabled: options.IPv6Enabled, DNSEnabled: options.DNSEnabled,
+	}
+	subnetText := strings.TrimSpace(options.Subnet)
+	gatewayText := strings.TrimSpace(options.Gateway)
+	if subnetText == "" && gatewayText != "" {
+		return nettypes.Network{}, errors.New("a gateway requires a subnet")
+	}
+	if subnetText != "" {
+		ip, cidr, err := net.ParseCIDR(subnetText)
+		if err != nil {
+			return nettypes.Network{}, fmt.Errorf("invalid network subnet: %w", err)
+		}
+		cidr.IP = ip
+		subnet := nettypes.Subnet{Subnet: nettypes.IPNet{IPNet: *cidr}}
+		if gatewayText != "" {
+			gateway := net.ParseIP(gatewayText)
+			if gateway == nil || !cidr.Contains(gateway) {
+				return nettypes.Network{}, errors.New("gateway must be an IP address inside the configured subnet")
+			}
+			subnet.Gateway = gateway
+		}
+		networkConfig.Subnets = []nettypes.Subnet{subnet}
+	}
+	connectionCtx, finish := c.requestContext(ctx)
+	defer finish()
+	network, err := bindingNetworks.Create(connectionCtx, networkConfig)
 	if err != nil {
 		return nettypes.Network{}, fmt.Errorf("create network %q: %w", name, err)
 	}

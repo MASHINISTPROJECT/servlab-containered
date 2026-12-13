@@ -17,8 +17,6 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-const managedLabel = "io.servlab.managed=true"
-
 type Handlers struct {
 	podman *podman.Client
 	logger *slog.Logger
@@ -79,7 +77,7 @@ func (h *Handlers) Health(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) ListContainers(w http.ResponseWriter, r *http.Request) {
-	containers, err := h.podman.ListContainers(r.Context(), managedLabel)
+	containers, err := h.podman.ListContainers(r.Context(), "")
 	if err != nil {
 		h.internalError(w, "list containers", err)
 		return
@@ -246,14 +244,22 @@ func (h *Handlers) ListNetworks(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) CreateNetwork(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Name   string `json:"name"`
-		Driver string `json:"driver,omitempty"`
+		Name        string `json:"name"`
+		Driver      string `json:"driver,omitempty"`
+		Subnet      string `json:"subnet,omitempty"`
+		Gateway     string `json:"gateway,omitempty"`
+		Internal    bool   `json:"internal,omitempty"`
+		IPv6Enabled bool   `json:"ipv6Enabled,omitempty"`
+		DNSEnabled  bool   `json:"dnsEnabled,omitempty"`
 	}
 	if err := decodeJSON(w, r, &req); err != nil || strings.TrimSpace(req.Name) == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "name is required"})
 		return
 	}
-	network, err := h.podman.CreateNetwork(r.Context(), req.Name, req.Driver)
+	network, err := h.podman.CreateNetwork(r.Context(), podman.CreateNetworkOptions{
+		Name: req.Name, Driver: req.Driver, Subnet: req.Subnet, Gateway: req.Gateway,
+		Internal: req.Internal, IPv6Enabled: req.IPv6Enabled, DNSEnabled: req.DNSEnabled,
+	})
 	if err != nil {
 		h.internalError(w, "create network", err)
 		return

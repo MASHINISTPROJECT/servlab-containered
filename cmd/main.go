@@ -154,10 +154,21 @@ func run() error {
 	apiRouter.HandleFunc("/health", handlers.Health).Methods(http.MethodGet)
 	apiRouter.HandleFunc("/containers", handlers.ListContainers).Methods(http.MethodGet)
 	apiRouter.HandleFunc("/containers", handlers.CreateContainer).Methods(http.MethodPost)
+	apiRouter.HandleFunc("/containers/{id}", handlers.InspectContainer).Methods(http.MethodGet)
+	apiRouter.HandleFunc("/containers/{id}", handlers.RemoveContainer).Methods(http.MethodDelete)
+	apiRouter.HandleFunc("/containers/{id}/rename", handlers.RenameContainer).Methods(http.MethodPost)
+	apiRouter.HandleFunc("/containers/{id}/pause", handlers.PauseContainer).Methods(http.MethodPost)
+	apiRouter.HandleFunc("/containers/{id}/unpause", handlers.UnpauseContainer).Methods(http.MethodPost)
 	apiRouter.HandleFunc("/containers/{id}/start", handlers.StartContainer).Methods(http.MethodPost)
 	apiRouter.HandleFunc("/containers/{id}/stop", handlers.StopContainer).Methods(http.MethodPost)
 	apiRouter.HandleFunc("/containers/{id}/restart", handlers.RestartContainer).Methods(http.MethodPost)
 	apiRouter.HandleFunc("/containers/{id}/logs", handlers.ContainerLogs).Methods(http.MethodGet)
+	apiRouter.HandleFunc("/containers/{id}/terminal", handlers.ContainerTerminal).Methods(http.MethodGet)
+	apiRouter.HandleFunc("/containers/{id}/exec", handlers.RunContainerCommand).Methods(http.MethodPost)
+	apiRouter.HandleFunc("/containers/{id}/files", handlers.ListContainerFiles).Methods(http.MethodGet)
+	apiRouter.HandleFunc("/containers/{id}/files/download", handlers.DownloadContainerFile).Methods(http.MethodGet)
+	apiRouter.HandleFunc("/containers/{id}/files/upload", handlers.UploadContainerFile).Methods(http.MethodPost)
+	apiRouter.HandleFunc("/containers/{id}/files/action", handlers.ContainerFileAction).Methods(http.MethodPost)
 	apiRouter.HandleFunc("/images", handlers.ListImages).Methods(http.MethodGet)
 	apiRouter.HandleFunc("/images/pull", handlers.PullImage).Methods(http.MethodPost)
 	apiRouter.HandleFunc("/images/{id}", handlers.RemoveImage).Methods(http.MethodDelete)
@@ -166,14 +177,16 @@ func run() error {
 	apiRouter.HandleFunc("/volumes/{name}", handlers.RemoveVolume).Methods(http.MethodDelete)
 	apiRouter.HandleFunc("/networks", handlers.ListNetworks).Methods(http.MethodGet)
 	apiRouter.HandleFunc("/networks", handlers.CreateNetwork).Methods(http.MethodPost)
+	apiRouter.HandleFunc("/networks/{name}", handlers.InspectNetwork).Methods(http.MethodGet)
 	apiRouter.HandleFunc("/networks/{name}", handlers.RemoveNetwork).Methods(http.MethodDelete)
+	apiRouter.HandleFunc("/networks/{name}/connect", handlers.ConnectContainerToNetwork).Methods(http.MethodPost)
+	apiRouter.HandleFunc("/networks/{name}/disconnect", handlers.DisconnectContainerFromNetwork).Methods(http.MethodPost)
 	router.PathPrefix("/").Handler(http.HandlerFunc(serveSPA))
 
 	server := &http.Server{
 		Addr:              *addr + ":" + *port,
 		Handler:           securityHeaders(router),
 		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       15 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
 

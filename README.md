@@ -1,8 +1,8 @@
 # ServLab Containered
 
-Version: `0.2.0`
+Version: `0.3.0`
 
-A self-hosted web panel for managing Podman containers. The Nuxt frontend is embedded in the Go binary, with overview, container, image, volume, network, and settings views.
+A self-hosted web panel for managing Podman containers. The Nuxt frontend is embedded in the Go binary, with overview, full container controls, shell/command console, container filesystem manager, image, volume, and network management views. Selecting a container opens a dedicated workspace in the main navigation, with separate Overview, Console, Files, Network, Logs, and Inspect pages. The interactive console uses an in-browser terminal emulator so ANSI control sequences, cursor queries, and special keys are handled correctly.
 
 ## Requirements
 
@@ -34,7 +34,7 @@ Configuration (flags override environment variables):
 `VERSION` sets the same version in the embedded frontend and Go backend. The backend also exposes it at `GET /api/version` and includes it in startup logs.
 
 ```sh
-make build VERSION=0.2.0
+make build VERSION=0.3.0
 ./servlab-containered -port 8080
 ```
 
@@ -44,20 +44,27 @@ The dashboard source is in `frontend/` (Nuxt 4.7.1, Vue, TypeScript, Tabler Icon
 
 ## API
 
-Operational API endpoints require the bearer token, including health checks. `GET /api/version`, `GET /api/setup-status`, and the one-time `POST /api/setup` are public. The WebSocket log endpoint accepts the token in the `access_token` query parameter because browser WebSocket clients cannot set an Authorization header; use TLS and avoid sharing/logging those URLs when exposing the panel beyond a trusted network.
+Operational API endpoints require the bearer token, including health checks, command execution, file access, and network mutations. `GET /api/version`, `GET /api/setup-status`, and the one-time `POST /api/setup` are public. WebSocket log and terminal endpoints accept the token in the `access_token` query parameter because browser WebSocket clients cannot set an Authorization header; use TLS and avoid sharing/logging those URLs when exposing the panel beyond a trusted network. The console can execute arbitrary commands in any Podman container visible to the configured Podman socket. The file manager can read and modify the container filesystem, including mounted volumes and host bind mounts. Treat the API token like root-equivalent access to those containers and their mounted data.
 
 - `GET /api/version` (public build version)
 - `GET /api/health`
-- `GET /api/containers` (only `io.servlab.managed=true`)
+- `GET /api/containers` (all containers accessible to the Podman socket)
 - `POST /api/containers`, JSON: `{"image":"docker.io/library/alpine:latest","name":"demo","ports":["8080:80/tcp"],"memoryBytes":268435456,"cpuQuota":50000}`
-- `POST /api/containers/{id}/start`
-- `POST /api/containers/{id}/stop`
-- `POST /api/containers/{id}/restart`
+- `GET /api/containers/{id}` (inspect)
+- `DELETE /api/containers/{id}` (removes the container; named volumes are preserved)
+- `POST /api/containers/{id}/rename`, `/start`, `/stop`, `/restart`, `/pause`, `/unpause`
 - `GET /api/containers/{id}/logs` (WebSocket, streams stdout/stderr)
+- `GET /api/containers/{id}/terminal?shell=/bin/sh` (authenticated WebSocket interactive shell)
+- `POST /api/containers/{id}/exec`, JSON: `{"command":["/bin/sh","-lc","id && pwd"]}` (30-second timeout, 1 MiB output limit per stream)
+- `GET /api/containers/{id}/files?path=/` (direct child listing from container archive)
+- `GET /api/containers/{id}/files/download?path=/path/to/file`
+- `POST /api/containers/{id}/files/upload` (multipart `path` and `file`, 64 MiB maximum)
+- `POST /api/containers/{id}/files/action`, JSON actions `mkdir`, `rename`, `delete`
 - `GET /api/images`, `POST /api/images/pull`, `DELETE /api/images/{id}`
 - `GET /api/volumes`, `POST /api/volumes`, `DELETE /api/volumes/{name}`
-- `GET /api/networks`, `POST /api/networks`, `DELETE /api/networks/{name}`
+- `GET /api/networks`, `POST /api/networks`, `GET /api/networks/{name}` (inspect), `DELETE /api/networks/{name}`. Network creation accepts `name`, optional `driver` (`bridge` by default), `subnet` (CIDR), `gateway` (must belong to the subnet), and the `internal`, `ipv6Enabled`, and `dnsEnabled` flags.
+- `POST /api/networks/{name}/connect` and `/disconnect`, JSON: `{"containerId":"<container-id>"}`
 
-The dashboard includes overview, containers, images, volumes, networks, and settings tabs. Destructive image/volume/network actions ask for confirmation in the UI; Podman also refuses removal when a resource is in use.
+The dashboard includes overview, containers, images, volumes, networks, and settings tabs. Container rows expose start/stop/restart/pause/unpause, logs, console, file manager, inspect, rename, and remove. Network details expose connected containers with connect/disconnect controls. Destructive actions require in-app confirmation; container removal preserves Podman volumes by default.
 
 The Podman v5 Go bindings expose `NewConnection` as returning a `context.Context`, not a `*bindings.Connection`. This project wraps that context in its own `podman.Client` and links per-request cancellation to the binding context.

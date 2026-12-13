@@ -2,7 +2,7 @@ export default defineNuxtConfig({
   devtools: { enabled: false },
   srcDir: 'app/',
   ssr: false,
-  css: ['~/assets/css/main.css', '~/assets/css/trail.css'],
+  css: ['@xterm/xterm/css/xterm.css', '~/assets/css/main.css', '~/assets/css/trail.css'], 
   app: {
     head: {
       title: 'ServLab Containered',
