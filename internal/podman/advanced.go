@@ -88,7 +88,7 @@ func (b *boundedBuffer) Truncated() bool {
 }
 
 // RunCommand executes argv directly in the container; it does not invoke a host shell.
-func (c *Client) RunCommand(ctx context.Context, id string, argv []string) (CommandResult, error) {
+func (c *Client) RunCommand(ctx context.Context, id string, argv []string, runAsRoot ...bool) (CommandResult, error) {
 	if len(argv) == 0 || strings.TrimSpace(argv[0]) == "" {
 		return CommandResult{}, errors.New("command is required")
 	}
@@ -100,8 +100,12 @@ func (c *Client) RunCommand(ctx context.Context, id string, argv []string) (Comm
 	connectionCtx, finish := c.requestContext(ctx)
 	defer finish()
 
+	execUser := ""
+	if len(runAsRoot) > 0 && runAsRoot[0] {
+		execUser = "0"
+	}
 	config := &handlers.ExecCreateConfig{ExecConfig: dockerTypes.ExecConfig{
-		Cmd: argv, AttachStdout: true, AttachStderr: true, AttachStdin: false, Tty: false,
+		Cmd: argv, User: execUser, AttachStdout: true, AttachStderr: true, AttachStdin: false, Tty: false,
 	}}
 	sessionID, err := containers.ExecCreate(connectionCtx, id, config)
 	if err != nil {
@@ -141,7 +145,7 @@ func (c *Client) acquireExec(ctx context.Context) (func(), error) {
 }
 
 // StartShell creates an interactive shell exec session and attaches its streams.
-func (c *Client) StartShell(ctx context.Context, id, shell string, stdin io.Reader, stdout, stderr io.Writer) (string, <-chan error, error) {
+func (c *Client) StartShell(ctx context.Context, id, shell string, stdin io.Reader, stdout, stderr io.Writer, runAsRoot ...bool) (string, <-chan error, error) {
 	if shell != "/bin/sh" && shell != "/bin/bash" && shell != "/bin/ash" {
 		return "", nil, errors.New("shell must be /bin/sh, /bin/bash or /bin/ash")
 	}
@@ -150,8 +154,12 @@ func (c *Client) StartShell(ctx context.Context, id, shell string, stdin io.Read
 		return "", nil, err
 	}
 	connectionCtx, finish := c.requestContext(ctx)
+	execUser := ""
+	if len(runAsRoot) > 0 && runAsRoot[0] {
+		execUser = "0"
+	}
 	config := &handlers.ExecCreateConfig{ExecConfig: dockerTypes.ExecConfig{
-		Cmd: []string{shell}, AttachStdout: true, AttachStderr: true, AttachStdin: true, Tty: true,
+		Cmd: []string{shell}, User: execUser, Env: []string{"TERM=xterm-256color"}, AttachStdout: true, AttachStderr: true, AttachStdin: true, Tty: true,
 	}}
 	sessionID, err := containers.ExecCreate(connectionCtx, id, config)
 	if err != nil {
@@ -200,11 +208,19 @@ func (c *Client) ListContainerFiles(ctx context.Context, id, requestedPath strin
 	if err != nil {
 		return nil, err
 	}
-	data, err := c.readContainerArchive(ctx, id, cleanPath)
+	var result []FileEntry
+	err = c.streamContainerArchive(ctx, id, cleanPath, func(tr *tar.Reader) error {
+		var parseErr error
+		result, parseErr = parseContainerArchiveEntries(tr, cleanPath)
+		return parseErr
+	})
 	if err != nil {
 		return nil, err
 	}
-	tr := tar.NewReader(bytes.NewReader(data))
+	return result, nil
+}
+
+func parseContainerArchiveEntries(tr *tar.Reader, cleanPath string) ([]FileEntry, error) {
 	entries := make(map[string]FileEntry)
 	for {
 		header, nextErr := tr.Next()
@@ -236,6 +252,39 @@ func (c *Client) ListContainerFiles(ctx context.Context, id, requestedPath strin
 		result = append(result, entry)
 	}
 	return result, nil
+}
+
+// streamContainerArchive parses file metadata without buffering the directory's file contents.
+func (c *Client) streamContainerArchive(ctx context.Context, id, containerPath string, visit func(*tar.Reader) error) error {
+	connectionCtx, finish := c.requestContext(ctx)
+	defer finish()
+	reader, writer := io.Pipe()
+	copyFn, err := containers.CopyToArchive(connectionCtx, id, containerPath, writer)
+	if err != nil {
+		closeErr := errors.Join(reader.Close(), writer.Close())
+		return errors.Join(fmt.Errorf("read container path %q: %w", containerPath, err), closeErr)
+	}
+	copyDone := make(chan error, 1)
+	go func() {
+		copyErr := copyFn()
+		closeErr := writer.CloseWithError(copyErr)
+		copyDone <- errors.Join(copyErr, closeErr)
+	}()
+	visitErr := visit(tar.NewReader(reader))
+	readCloseErr := reader.Close()
+	copyErr := <-copyDone
+	if visitErr != nil {
+		// Closing the reader after a parse error can make the writer report
+		// ErrClosedPipe; the parse error is the useful failure to return.
+		return visitErr
+	}
+	if copyErr != nil {
+		return fmt.Errorf("copy container archive: %w", copyErr)
+	}
+	if readCloseErr != nil {
+		return fmt.Errorf("close container archive reader: %w", readCloseErr)
+	}
+	return nil
 }
 
 func (c *Client) DownloadContainerFile(ctx context.Context, id, requestedPath string, dst io.Writer) (string, error) {

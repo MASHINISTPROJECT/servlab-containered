@@ -1,6 +1,9 @@
 package podman
 
 import (
+	"archive/tar"
+	"errors"
+	"io"
 	"strings"
 	"testing"
 )
@@ -62,5 +65,46 @@ func TestBoundedBuffer(t *testing.T) {
 	}
 	if !strings.HasPrefix(buffer.String(), "abc") {
 		t.Error("buffer did not retain the output prefix")
+	}
+}
+
+type zeroReader struct{}
+
+func (zeroReader) Read(p []byte) (int, error) {
+	for i := range p {
+		p[i] = 0
+	}
+	return len(p), nil
+}
+
+func TestParseContainerArchiveEntriesStreamsLargeFiles(t *testing.T) {
+	archiveReader, archiveWriter := io.Pipe()
+	writerDone := make(chan error, 1)
+	go func() {
+		tarWriter := tar.NewWriter(archiveWriter)
+		err := tarWriter.WriteHeader(&tar.Header{Name: "./large.bin", Mode: 0o644, Size: maxFileArchiveBytes + 1, Typeflag: tar.TypeReg})
+		if err == nil {
+			_, err = io.CopyN(tarWriter, zeroReader{}, maxFileArchiveBytes+1)
+		}
+		if err == nil {
+			err = tarWriter.WriteHeader(&tar.Header{Name: "./visible.txt", Mode: 0o600, Size: 0, Typeflag: tar.TypeReg})
+		}
+		if closeErr := tarWriter.Close(); err == nil {
+			err = closeErr
+		}
+		writerDone <- errors.Join(err, archiveWriter.CloseWithError(err))
+	}()
+
+	entries, parseErr := parseContainerArchiveEntries(tar.NewReader(archiveReader), "/")
+	_ = archiveReader.Close()
+	writeErr := <-writerDone
+	if parseErr != nil {
+		t.Fatalf("parse large archive: %v", parseErr)
+	}
+	if writeErr != nil {
+		t.Fatalf("write large archive: %v", writeErr)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("got %d entries, want 2", len(entries))
 	}
 }

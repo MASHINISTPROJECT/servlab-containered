@@ -3,11 +3,13 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	_ "modernc.org/sqlite"
 )
@@ -24,6 +26,19 @@ const DefaultProjectName = "servlab"
 type Store struct {
 	db   *sql.DB
 	path string
+}
+
+// EnvBackup tracks the stopped previous container and its committed image.
+// Environment values are deliberately never copied into this database record.
+type EnvBackup struct {
+	CurrentContainerID string    `json:"currentContainerId"`
+	BackupContainerID  string    `json:"backupContainerId"`
+	BackupImage        string    `json:"backupImage"`
+	BackupName         string    `json:"backupName"`
+	OriginalName       string    `json:"originalName"`
+	WasRunning         bool      `json:"wasRunning"`
+	WasPaused          bool      `json:"wasPaused"`
+	CreatedAt          time.Time `json:"createdAt"`
 }
 
 func Open(path string) (*Store, error) {
@@ -78,6 +93,53 @@ func Open(path string) (*Store, error) {
 }
 
 func (s *Store) Path() string { return s.path }
+
+func envBackupKey(containerID string) string { return "env_backup:" + strings.TrimSpace(containerID) }
+
+func (s *Store) SaveEnvBackup(ctx context.Context, backup EnvBackup) error {
+	backup.CurrentContainerID = strings.TrimSpace(backup.CurrentContainerID)
+	backup.BackupContainerID = strings.TrimSpace(backup.BackupContainerID)
+	if backup.CurrentContainerID == "" || backup.BackupContainerID == "" || strings.TrimSpace(backup.BackupImage) == "" {
+		return errors.New("environment backup metadata is incomplete")
+	}
+	if backup.CreatedAt.IsZero() {
+		backup.CreatedAt = time.Now().UTC()
+	}
+	data, err := json.Marshal(backup)
+	if err != nil {
+		return fmt.Errorf("encode environment backup metadata: %w", err)
+	}
+	const query = `INSERT INTO app_settings (key, value, updated_at)
+		VALUES (?, ?, CURRENT_TIMESTAMP)
+		ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP`
+	if _, err := s.db.ExecContext(ctx, query, envBackupKey(backup.CurrentContainerID), string(data)); err != nil {
+		return fmt.Errorf("save environment backup metadata: %w", err)
+	}
+	return nil
+}
+
+func (s *Store) GetEnvBackup(ctx context.Context, containerID string) (EnvBackup, bool, error) {
+	var raw string
+	err := s.db.QueryRowContext(ctx, `SELECT value FROM app_settings WHERE key = ?`, envBackupKey(containerID)).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return EnvBackup{}, false, nil
+	}
+	if err != nil {
+		return EnvBackup{}, false, fmt.Errorf("read environment backup metadata: %w", err)
+	}
+	var backup EnvBackup
+	if err := json.Unmarshal([]byte(raw), &backup); err != nil {
+		return EnvBackup{}, false, fmt.Errorf("decode environment backup metadata: %w", err)
+	}
+	return backup, true, nil
+}
+
+func (s *Store) DeleteEnvBackup(ctx context.Context, containerID string) error {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM app_settings WHERE key = ?`, envBackupKey(containerID)); err != nil {
+		return fmt.Errorf("delete environment backup metadata: %w", err)
+	}
+	return nil
+}
 
 func (s *Store) GetAPIToken(ctx context.Context) (string, error) {
 	var token string

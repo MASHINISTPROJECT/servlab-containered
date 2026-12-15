@@ -98,7 +98,7 @@ func run() error {
 		return err
 	}
 
-	handlers := api.NewHandlers(podmanClient, logger)
+	handlers := api.NewHandlers(podmanClient, logger, appStore)
 	router := mux.NewRouter()
 	router.HandleFunc("/api/setup-status", func(w http.ResponseWriter, r *http.Request) {
 		writeJSONResponse(w, logger, http.StatusOK, map[string]any{
@@ -155,6 +155,9 @@ func run() error {
 	apiRouter.HandleFunc("/containers", handlers.ListContainers).Methods(http.MethodGet)
 	apiRouter.HandleFunc("/containers", handlers.CreateContainer).Methods(http.MethodPost)
 	apiRouter.HandleFunc("/containers/{id}", handlers.InspectContainer).Methods(http.MethodGet)
+	apiRouter.HandleFunc("/containers/{id}/env", handlers.UpdateContainerEnv).Methods(http.MethodPost)
+	apiRouter.HandleFunc("/containers/{id}/env-backup", handlers.GetContainerEnvBackup).Methods(http.MethodGet)
+	apiRouter.HandleFunc("/containers/{id}/env-rollback", handlers.RollbackContainerEnv).Methods(http.MethodPost)
 	apiRouter.HandleFunc("/containers/{id}", handlers.RemoveContainer).Methods(http.MethodDelete)
 	apiRouter.HandleFunc("/containers/{id}/rename", handlers.RenameContainer).Methods(http.MethodPost)
 	apiRouter.HandleFunc("/containers/{id}/pause", handlers.PauseContainer).Methods(http.MethodPost)
@@ -162,6 +165,7 @@ func run() error {
 	apiRouter.HandleFunc("/containers/{id}/start", handlers.StartContainer).Methods(http.MethodPost)
 	apiRouter.HandleFunc("/containers/{id}/stop", handlers.StopContainer).Methods(http.MethodPost)
 	apiRouter.HandleFunc("/containers/{id}/restart", handlers.RestartContainer).Methods(http.MethodPost)
+	apiRouter.HandleFunc("/containers/{id}/stats", handlers.ContainerStats).Methods(http.MethodGet)
 	apiRouter.HandleFunc("/containers/{id}/logs", handlers.ContainerLogs).Methods(http.MethodGet)
 	apiRouter.HandleFunc("/containers/{id}/terminal", handlers.ContainerTerminal).Methods(http.MethodGet)
 	apiRouter.HandleFunc("/containers/{id}/exec", handlers.RunContainerCommand).Methods(http.MethodPost)
@@ -169,6 +173,9 @@ func run() error {
 	apiRouter.HandleFunc("/containers/{id}/files/download", handlers.DownloadContainerFile).Methods(http.MethodGet)
 	apiRouter.HandleFunc("/containers/{id}/files/upload", handlers.UploadContainerFile).Methods(http.MethodPost)
 	apiRouter.HandleFunc("/containers/{id}/files/action", handlers.ContainerFileAction).Methods(http.MethodPost)
+	apiRouter.HandleFunc("/dockerhub/search", handlers.SearchDockerHub).Methods(http.MethodGet)
+	apiRouter.HandleFunc("/ghcr/packages", handlers.ListGHCRPackages).Methods(http.MethodGet)
+	apiRouter.HandleFunc("/ghcr/packages/{owner}/{name}/tags", handlers.ListGHCRTags).Methods(http.MethodGet)
 	apiRouter.HandleFunc("/images", handlers.ListImages).Methods(http.MethodGet)
 	apiRouter.HandleFunc("/images/pull", handlers.PullImage).Methods(http.MethodPost)
 	apiRouter.HandleFunc("/images/{id}", handlers.RemoveImage).Methods(http.MethodDelete)

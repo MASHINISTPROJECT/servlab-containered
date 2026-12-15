@@ -1,8 +1,10 @@
 # ServLab Containered
 
-Version: `0.3.0`
+Version: `0.4.0`
 
-A self-hosted web panel for managing Podman containers. The Nuxt frontend is embedded in the Go binary, with overview, full container controls, shell/command console, container filesystem manager, image, volume, and network management views. Selecting a container opens a dedicated workspace in the main navigation, with separate Overview, Console, Files, Network, Logs, and Inspect pages. The interactive console uses an in-browser terminal emulator so ANSI control sequences, cursor queries, and special keys are handled correctly.
+The 0.4.0 source archive packages the current application, including RU/EN localization, container file creation, interactive terminal fixes, and root execution options for administrative commands.
+
+A self-hosted web panel for managing Podman containers. The Nuxt frontend is embedded in the Go binary, with overview, full container controls, shell/command console, container filesystem manager, image, volume, and network management views. Selecting a container opens a dedicated workspace in the main navigation, with separate Overview, Console, Files, Network, Logs, and Inspect pages. The interactive console uses an in-browser terminal emulator so ANSI control sequences, cursor queries, and special keys are handled correctly. Version 0.3.2 adds guarded container environment-variable editing: review a masked diff, confirm the recreate, retain a Podman commit of the writable layer, and roll back to the previous container configuration when needed. Version 0.3.3 streams per-container CPU and memory metrics to the Overview page over an authenticated WebSocket, with automatic reconnect while the selected container is running. Version 0.3.4 adds authenticated Docker Hub repository search to the image-pull dialog, including official-image badges, descriptions, stars, pull counts, pagination, and direct selection into the existing pull flow. Search results are fetched server-side, validated and briefly cached; Docker Hub credentials are not required for public repositories. Version 0.3.5 adds a dedicated Registry tab for browsing Docker Hub and public GitHub Container Registry (GHCR) images. Docker Hub supports global repository search; GHCR packages are browsed by GitHub username or organization, with public tags available for pull. GHCR has no global image search, and private packages are not included. Version 0.3.6 adds Russian and English interface localization, a persistent language switch, localized dates and numbers, and browser-language detection for the initial choice. Version 0.4.0 adds empty-file creation to the container file manager, sets a terminal type so clear-screen commands work in interactive shells, and supports running shell/one-shot commands as root for operations such as package-manager updates.
 
 ## Requirements
 
@@ -34,7 +36,7 @@ Configuration (flags override environment variables):
 `VERSION` sets the same version in the embedded frontend and Go backend. The backend also exposes it at `GET /api/version` and includes it in startup logs.
 
 ```sh
-make build VERSION=0.3.0
+make build VERSION=0.4.0
 ./servlab-containered -port 8080
 ```
 
@@ -60,6 +62,9 @@ Operational API endpoints require the bearer token, including health checks, com
 - `GET /api/containers/{id}/files/download?path=/path/to/file`
 - `POST /api/containers/{id}/files/upload` (multipart `path` and `file`, 64 MiB maximum)
 - `POST /api/containers/{id}/files/action`, JSON actions `mkdir`, `rename`, `delete`
+- `GET /api/dockerhub/search?q=nginx&page=1&page_size=10` (Docker Hub public repository search; `q` is required, up to 100 characters; pages 1–25; page size 1–20)
+- `GET /api/ghcr/packages?owner=cli&scope=org&page=1&per_page=20` (public GHCR packages for a GitHub user or organization; page size 1–30)
+- `GET /api/ghcr/packages/{owner}/{name}/tags?scope=user&page=1&per_page=50` (public package versions and tags; page size 1–100). GHCR `scope` is `user` or `org`.
 - `GET /api/images`, `POST /api/images/pull`, `DELETE /api/images/{id}`
 - `GET /api/volumes`, `POST /api/volumes`, `DELETE /api/volumes/{name}`
 - `GET /api/networks`, `POST /api/networks`, `GET /api/networks/{name}` (inspect), `DELETE /api/networks/{name}`. Network creation accepts `name`, optional `driver` (`bridge` by default), `subnet` (CIDR), `gateway` (must belong to the subnet), and the `internal`, `ipv6Enabled`, and `dnsEnabled` flags.

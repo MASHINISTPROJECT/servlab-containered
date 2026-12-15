@@ -80,7 +80,23 @@ func (c *Client) ListContainers(ctx context.Context, label string) ([]entitytype
 	if err != nil {
 		return nil, fmt.Errorf("list containers: %w", err)
 	}
-	return listed, nil
+	// Internal rollback containers are retained by the Env editor but are not
+	// presented as ordinary user containers in the dashboard.
+	visible := listed[:0]
+	for _, item := range listed {
+		internalBackup := false
+		for _, name := range item.Names {
+			name = strings.TrimPrefix(name, "/")
+			if strings.HasPrefix(name, envBackupContainerPrefix) || strings.HasPrefix(name, "servlab-env-current-") {
+				internalBackup = true
+				break
+			}
+		}
+		if !internalBackup {
+			visible = append(visible, item)
+		}
+	}
+	return visible, nil
 }
 
 func (c *Client) CreateContainer(ctx context.Context, options CreateOptions) (CreatedContainer, error) {

@@ -26,7 +26,8 @@ func (h *Handlers) RunContainerCommand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var request struct {
-		Command []string `json:"command"`
+		Command   []string `json:"command"`
+		RunAsRoot bool     `json:"runAsRoot,omitempty"`
 	}
 	if err := decodeJSON(w, r, &request); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
@@ -44,7 +45,7 @@ func (h *Handlers) RunContainerCommand(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
-	result, err := h.podman.RunCommand(ctx, id, request.Command)
+	result, err := h.podman.RunCommand(ctx, id, request.Command, request.RunAsRoot)
 	if err != nil {
 		h.internalError(w, "run container command", err)
 		return
@@ -77,7 +78,7 @@ func (h *Handlers) ContainerTerminal(w http.ResponseWriter, r *http.Request) {
 	if shell == "" {
 		shell = "/bin/sh"
 	}
-	sessionID, done, err := h.podman.StartShell(ctx, id, shell, inputReader, outputWriter, outputWriter)
+	sessionID, done, err := h.podman.StartShell(ctx, id, shell, inputReader, outputWriter, outputWriter, r.URL.Query().Get("run_as_root") == "true")
 	if err != nil {
 		for _, closeErr := range []error{inputReader.CloseWithError(err), inputWriter.CloseWithError(err), outputReader.CloseWithError(err), outputWriter.CloseWithError(err)} {
 			if closeErr != nil {
@@ -271,6 +272,8 @@ func (h *Handlers) ContainerFileAction(w http.ResponseWriter, r *http.Request) {
 	switch request.Action {
 	case "mkdir":
 		command = []string{"mkdir", "-p", "--", containerPath}
+	case "create":
+		command = []string{"touch", "--", containerPath}
 	case "delete":
 		command = []string{"rm", "-rf", "--", containerPath}
 	case "rename":
@@ -281,12 +284,14 @@ func (h *Handlers) ContainerFileAction(w http.ResponseWriter, r *http.Request) {
 		}
 		command = []string{"mv", "--", containerPath, newPath}
 	default:
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "action must be mkdir, rename or delete"})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "action must be create, mkdir, rename or delete"})
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
-	result, err := h.podman.RunCommand(ctx, id, command)
+	// File manager actions are administrative edits, so execute as container root;
+	// otherwise paths such as /root or protected application directories fail.
+	result, err := h.podman.RunCommand(ctx, id, command, true)
 	if err != nil {
 		h.internalError(w, "modify container files", err)
 		return

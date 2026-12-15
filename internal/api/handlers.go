@@ -12,20 +12,28 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MASHINISTPROJECT/servlab-containered/internal/dockerhub"
+	"github.com/MASHINISTPROJECT/servlab-containered/internal/ghcr"
 	"github.com/MASHINISTPROJECT/servlab-containered/internal/podman"
+	"github.com/MASHINISTPROJECT/servlab-containered/internal/store"
 	"github.com/gorilla/mux"
 	"github.com/gorilla/websocket"
 )
 
 type Handlers struct {
 	podman *podman.Client
+	hub    *dockerhub.Client
+	ghcr   *ghcr.Client
+	store  *store.Store
 	logger *slog.Logger
 	ws     websocket.Upgrader
 }
 
-func NewHandlers(client *podman.Client, logger *slog.Logger) *Handlers {
-	return &Handlers{
+func NewHandlers(client *podman.Client, logger *slog.Logger, state ...*store.Store) *Handlers {
+	h := &Handlers{
 		podman: client,
+		hub:    dockerhub.NewClient(),
+		ghcr:   ghcr.NewClient(),
 		logger: logger,
 		ws: websocket.Upgrader{
 			ReadBufferSize:  1024,
@@ -37,6 +45,10 @@ func NewHandlers(client *podman.Client, logger *slog.Logger) *Handlers {
 			},
 		},
 	}
+	if len(state) > 0 {
+		h.store = state[0]
+	}
+	return h
 }
 
 // BearerAuth protects the API. Browser WebSocket clients may pass the same token
