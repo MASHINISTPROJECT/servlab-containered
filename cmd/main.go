@@ -28,6 +28,7 @@ import (
 )
 
 var version = "dev"
+var processStartedAt = time.Now()
 
 func main() {
 	if err := run(); err != nil {
@@ -108,7 +109,33 @@ func run() error {
 		})
 	}).Methods(http.MethodGet)
 	router.HandleFunc("/api/version", func(w http.ResponseWriter, r *http.Request) {
-		writeJSONResponse(w, logger, http.StatusOK, map[string]string{"version": version})
+		uptime := time.Since(processStartedAt).Round(time.Second)
+		response := versionResponse{
+			Version: version, UptimeSeconds: int64(uptime.Seconds()), Uptime: formatUptime(uptime),
+			Metrics: systemMetrics{},
+		}
+		if response.MetricsErrors == nil {
+			response.MetricsErrors = make(map[string]string)
+		}
+		if cpu, err := collectCPUMetrics(); err == nil {
+			response.Metrics.CPU = cpu
+		} else {
+			response.MetricsErrors["cpu"] = err.Error()
+		}
+		if memory, err := collectMemoryMetrics(); err == nil {
+			response.Metrics.Memory = memory
+		} else {
+			response.MetricsErrors["memory"] = err.Error()
+		}
+		if disk, err := collectDiskMetrics(); err == nil {
+			response.Metrics.Disk = disk
+		} else {
+			response.MetricsErrors["disk"] = err.Error()
+		}
+		if len(response.MetricsErrors) == 0 {
+			response.MetricsErrors = nil
+		}
+		writeJSONResponse(w, logger, http.StatusOK, response)
 	}).Methods(http.MethodGet)
 	router.HandleFunc("/api/setup", func(w http.ResponseWriter, r *http.Request) {
 		var request struct {

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch, watchEffect } from 'vue'
+import AppIcon from '../components/AppIcon.vue'
+import SkeletonRows from '../components/SkeletonRows.vue'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { localize, type AppLocale } from '../utils/i18n'
@@ -12,16 +15,18 @@ type LiveMetricsStatus = 'connecting' | 'live' | 'reconnecting' | 'stopped' | 'e
 type ContainerMetrics = { containerId: string; name: string; cpuPercent: number; memoryUsage: number; memoryLimit: number; memoryPercent: number; networkRxBytes: number; networkTxBytes: number; pids: number; updatedAt: string }
 type ResourceModalKind = 'image' | 'volume' | 'network'
 
-const config = useRuntimeConfig()
-const apiBase = String(config.public.apiBase || '').replace(/\/$/, '')
-const frontendVersion = String(config.public.appVersion || 'dev')
+const apiBase = String(import.meta.env.VITE_API_BASE || '').replace(/\/$/, '')
+const frontendVersion = String(import.meta.env.VITE_SERVLAB_VERSION || 'dev')
 const backendVersion = ref(frontendVersion)
 const displayVersion = computed(() => backendVersion.value || frontendVersion)
 const token = ref('')
 const locale = ref<AppLocale>('ru')
 const t = (text: string) => localize(text, locale.value)
 const projectName = ref('servlab')
-useHead(() => ({ title: `${projectName.value} Containered`, htmlAttrs: { lang: locale.value } }))
+watchEffect(() => {
+  document.title = `${projectName.value} Containered`
+  document.documentElement.lang = locale.value
+})
 const setupLoading = ref(true)
 const setupRequired = ref(false)
 const setupError = ref('')

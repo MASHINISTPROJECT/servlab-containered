@@ -102,7 +102,7 @@ func (c *Client) Search(ctx context.Context, query string, page, pageSize int) (
 		return SearchResponse{}, fmt.Errorf("create Docker Hub search request: %w", err)
 	}
 	request.Header.Set("Accept", "application/json")
-	request.Header.Set("User-Agent", "ServLab-Containered/0.4.0")
+	request.Header.Set("User-Agent", "ServLab-Containered/0.4.2")
 
 	response, err := c.httpClient.Do(request)
 	if err != nil {

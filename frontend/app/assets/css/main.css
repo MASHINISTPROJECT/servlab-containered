@@ -16,7 +16,7 @@
 }
 
 * { box-sizing: border-box; }
-html, body, #__nuxt { min-width: 320px; min-height: 100%; margin: 0; background: var(--bg); }
+html, body, #app { min-width: 320px; min-height: 100%; margin: 0; background: var(--bg); }
 body { color: var(--text); font-size: 13px; }
 button, input, select { font: inherit; }
 button { color: inherit; }
