@@ -73,5 +73,3 @@ Operational API endpoints require the bearer token, including health checks, com
 The dashboard includes overview, containers, images, volumes, networks, and settings tabs. Container rows expose start/stop/restart/pause/unpause, logs, console, file manager, inspect, rename, and remove. Network details expose connected containers with connect/disconnect controls. Destructive actions require in-app confirmation; container removal preserves Podman volumes by default.
 
 The Podman v5 Go bindings expose `NewConnection` as returning a `context.Context`, not a `*bindings.Connection`. This project wraps that context in its own `podman.Client` and links per-request cancellation to the binding context.
-
-**Licensed under the Apache License, Version 2.0.**
