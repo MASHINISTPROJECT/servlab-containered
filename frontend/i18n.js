@@ -1,7 +1,5 @@
-export type AppLocale = 'ru' | 'en'
-
 // English is the source key; reverse lookups keep existing Russian copy localized too.
-const englishToRussian: Record<string, string> = {
+const englishToRussian = {
   'Checking configuration': 'Проверка конфигурации',
   'Retry': 'Повторить',
   'First run': 'Первый запуск',
@@ -49,6 +47,9 @@ const englishToRussian: Record<string, string> = {
   'CPU and memory': 'CPU и память',
   'CPU': 'CPU',
   'Memory': 'Память',
+  'Disk': 'Диск',
+  'Uptime': 'Время работы',
+  'Connect shell': 'Подключить shell',
   'Reconnect': 'Переподключиться',
   'Container console': 'Консоль контейнера',
   'Shell': 'Shell',
@@ -417,12 +418,12 @@ const englishToRussian: Record<string, string> = {
   'Switch language': 'Сменить язык',
 }
 
-const russianToEnglish: Record<string, string> = {}
+const russianToEnglish = {}
 for (const [english, russian] of Object.entries(englishToRussian)) {
   if (!(russian in russianToEnglish)) russianToEnglish[russian] = english
 }
 
-export function localize(text: string, locale: AppLocale): string {
+export function localize(text, locale) {
   if (locale === 'ru') return englishToRussian[text] ?? text
   return russianToEnglish[text] ?? text
 }

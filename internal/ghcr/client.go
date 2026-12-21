@@ -215,7 +215,7 @@ func (c *Client) newRequest(ctx context.Context, path string) (*http.Request, er
 	}
 	request.Header.Set("Accept", "application/vnd.github+json")
 	request.Header.Set("X-GitHub-Api-Version", "2026-03-10")
-	request.Header.Set("User-Agent", "ServLab-Containered/0.4.2")
+	request.Header.Set("User-Agent", "ServLab-Containered/0.5.0")
 	return request, nil
 }
 

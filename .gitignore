@@ -8,7 +8,4 @@
 /SHA256SUMS
 /UPDATE-UBUNTU.txt
 
-# Vue/Vite generated files and dependencies
-/frontend/node_modules/
-/frontend/vite-output/
 

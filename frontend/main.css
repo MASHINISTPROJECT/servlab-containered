@@ -310,7 +310,6 @@ a { color: inherit; }
 }
 .terminal-stage { position: relative; min-height: 330px; margin: 15px; overflow: hidden; border: 1px solid #252525; border-radius: 4px; background: #0b0b0b; }
 .terminal-canvas { width: 100%; height: 330px; padding: 10px; }
-.terminal-canvas .xterm { height: 100%; }
 .terminal-placeholder { position: absolute; inset: 0; display: grid; place-items: center; color: #666; font-size: 11px; pointer-events: none; }
 .tool-page .terminal-connect { margin: 0 15px 12px; }
 @media (max-width: 680px) {
@@ -481,3 +480,54 @@ a { color: inherit; }
 .locale-toggle:hover { border-color: #626262; background: #191919; color: #fff; }
 .setup-locale-toggle { position: absolute; top: 17px; right: 17px; }
 .setup-card { position: relative; }
+
+/* Dependency-free HTML/CSS/JS shell */
+.app-layout { min-height: calc(100vh - 58px); }
+.sidebar { padding-top: 26px; }
+.sidebar nav { display: flex; flex-direction: column; gap: 4px; margin-top: 18px; }
+.nav-icon { flex: 0 0 18px !important; color: #777; font-size: 15px; text-align: center; }
+.nav-item.active .nav-icon { color: var(--accent); }
+.top-actions { display: flex; align-items: center; gap: 11px; }
+.brand img { width: 28px; height: 28px; object-fit: contain; }
+.brand > div { display: flex; flex-direction: column; gap: 3px; }
+.brand small { color: var(--subtle); font-size: 8px; letter-spacing: 1px; }
+.connection { font-size: 10px; color: #888; }
+.connection.online { color: #8bc795; }
+.connection.offline { color: #c98a8a; }
+.workspace { min-height: calc(100vh - 58px); margin-left: 224px; padding: 30px 34px 24px; }
+.workspace > * { width: min(100%, 1440px); margin-right: auto; margin-left: auto; }
+.workspace > .page-heading { margin-bottom: 24px; }
+.toolbar { display: flex; align-items: center; gap: 8px; padding: 0 15px 14px; }
+.toolbar input { flex: 1; }
+.detail-tabs { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 15px 12px; border-bottom: 1px solid #222; }
+.detail-tabs + .container-info-grid { margin-top: 15px; }
+.detail-tabs + .terminal-stage, .detail-tabs + .file-toolbar { margin-top: 14px; }
+.settings-page { padding-bottom: 18px; }
+.settings-page > .field, .settings-page > .form-hint, .settings-page > .button { margin: 10px 16px; }
+.footer { margin-top: 22px; padding: 18px 0 4px; color: #777; font-size: 10px; }
+.footer span { color: #555; }
+.workspace .resource-counts { padding: 0 14px 14px; }
+.workspace .resource-card { padding: 13px; }
+.workspace .resource-card > strong { display: block; overflow-wrap: anywhere; }
+.workspace .resource-card > small { display: block; margin: 7px 0; color: #888; }
+.workspace .inspect-rename { margin: 18px 15px 0; }
+.workspace .file-new-folder { margin-right: 15px; margin-left: 15px; }
+.workspace .file-list { margin-right: 15px; margin-left: 15px; }
+.workspace .terminal-canvas { max-height: 40vh; overflow: auto; margin: 0; padding: 12px; color: #c5d8c2; white-space: pre-wrap; overflow-wrap: anywhere; font: 11px/1.5 ui-monospace, monospace; }
+.workspace .terminal-stage { min-height: 180px; }
+.workspace .hub-search-form, .workspace .registry-search-form { display: flex; gap: 8px; padding: 15px; }
+.workspace .hub-search-form .control, .workspace .registry-search-form .control { flex: 1; }
+.workspace .hub-result { margin: 8px 15px; }
+@media (max-width: 900px) {
+  .workspace { margin-left: 190px; padding-right: 20px; padding-left: 20px; }
+}
+@media (max-width: 760px) {
+  .app-layout { display: block; }
+  .sidebar { position: static; width: 100%; padding: 10px 12px; }
+  .sidebar nav { flex-direction: row; overflow-x: auto; margin-top: 0; }
+  .nav-item { flex: 0 0 auto; width: auto; }
+  .nav-item small, .help-link { display: none; }
+  .workspace { min-height: 0; margin: 0; padding: 18px 12px; }
+  .topbar { padding: 0 12px; }
+  .top-actions { gap: 6px; }
+}
